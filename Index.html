@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard Agenda incontri di negoziazione</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#12263f;background:#f2f6fb;}
+*{box-sizing:border-box;}
+body{margin:0;}
+header{background:linear-gradient(120deg,#0b3d6b,#1266a8);color:#fff;padding:24px 20px 18px;}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px;}
+h1{margin:0 0 6px;font-size:1.4rem;}
+header p{margin:0;opacity:.9;font-size:.9rem;}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px;align-items:center;}
+select,input[type=search],button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #c6d4e4;background:#fff;}
+input[type=search]{flex:1;min-width:180px;}
+button{cursor:pointer;background:#1266a8;color:#fff;border:none;font-weight:600;}
+button.secondary{background:#fff;color:#1266a8;border:1px solid #1266a8;}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 4px;font-size:.85rem;color:#e8f0fa;}
+.stats span{background:rgba(255,255,255,.15);padding:5px 10px;border-radius:999px;}
+main{padding:8px 0 40px;}
+.daycard{background:#fff;border:1px solid #dbe5f0;border-radius:12px;margin:14px 0;overflow:hidden;box-shadow:0 1px 3px rgba(18,38,63,.06);}
+.dayhead{background:#eaf1f8;padding:10px 14px;font-weight:700;color:#0b3d6b;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.dayhead small{font-weight:500;color:#4a688a;}
+table{width:100%;border-collapse:collapse;font-size:.9rem;}
+td{padding:10px 14px;border-top:1px solid #eef3f9;vertical-align:top;}
+td.time{white-space:nowrap;font-weight:700;color:#1266a8;width:115px;}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;padding:3px 8px;border-radius:999px;background:#e8f2ec;color:#1c6b46;white-space:nowrap;}
+.tag.j{background:#efe7f7;color:#5b3d8c;}
+.who{color:#54718e;font-size:.84rem;margin-top:2px;}
+.empty{text-align:center;color:#54718e;padding:30px;}
+.status{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.8rem;opacity:.9;}
+.dot{width:9px;height:9px;border-radius:50%;background:#ffd166;display:inline-block;}
+.dot.ok{background:#7dce82;}
+footer{max-width:1100px;margin:0 auto;padding:0 16px 30px;font-size:.78rem;color:#54718e;}
+@media (max-width:860px){
+ .controls{gap:8px;}
+ .controls input[type=search]{flex:1 1 100%;order:-1;}
+}
+@media (max-width:680px){
+ body{background:#eef2f8;}
+ header{padding:16px 12px 14px;}
+ .wrap{padding:0 10px;}
+ h1{font-size:1.12rem;}
+ header p{font-size:.82rem;}
+ .stats{font-size:.78rem;gap:8px;}
+ .status{font-size:.72rem;}
+ table{font-size:.86rem;}
+ table,tr,td{display:block;width:100%;}
+ tr{background:#fff;border:1px solid #e3ecf5;border-radius:10px;margin:10px 0 0;overflow:hidden;box-shadow:0 1px 2px rgba(18,38,63,.05);}
+ td{border-top:none;border-bottom:1px solid #eef3f9;padding:9px 12px;}
+ td.time{width:100%;background:#f5f9fd;color:#0b3d6b;border-bottom:1px solid #dbe7f3;}
+ td.time::before{content:"🕐 ";}
+ td:last-child{text-align:left;border-bottom:none;padding-top:0;}
+ .tag{white-space:normal;}
+ .daycard{background:transparent;border:none;box-shadow:none;margin:0;}
+ .dayhead{background:#0b3d6b;color:#fff;border-radius:10px;font-size:.88rem;margin-top:14px;}
+ .dayhead small{color:#cfe0f0;}
+ footer{font-size:.72rem;}
+}
+@media print{header .controls,header .stats,.status,footer{display:none;} body{background:#fff;} .daycard{box-shadow:none;break-inside:avoid;}}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<h1>Dashboard Agenda incontri di negoziazione</h1>
+<p>Istituto Giannina Gaslini · Negoziazione clinica: dicembre 2026 · Direttori, Piattaforme e Staff: gennaio 2027</p>
+<div class="controls">
+<select id="fase">
+<option value="">Tutte le fasi</option>
+<option value="2026">Dicembre 2026 – Clinica</option>
+<option value="2027">Gennaio 2027 – Direttori, Piattaforme e Staff</option>
+</select>
+<select id="dept"><option value="">Tutti i dipartimenti / aree</option></select>
+<input type="search" id="q" placeholder="Cerca struttura o referente…" />
+<button id="btnReload">🔄 Aggiorna dati</button>
+<button id="btnDoc">⬇ Word (.doc)</button>
+<button id="btnPrint" class="secondary" onclick="window.print()">Stampa / PDF</button>
+</div>
+<div class="stats" id="stats"></div>
+<div class="status"><span class="dot" id="dot"></span><span id="statusText">Caricamento dati dal foglio Google…</span></div>
+</div>
+</header>
+<main class="wrap"><div id="list"></div></main>
+<footer>Il calendario è aggiornato automaticamente dal foglio Google "Agenda negoziazione Gaslini (dati dashboard)" gestito dall'Ufficio Controllo di Gestione. Per richieste di spostamento rivolgersi all'Ufficio.</footer>
+<script>
+const SHEET_ID="1ZeMary4lMGZJdYh0Ygw4cx3no8aKh54naK8YEk3FlgI";
+const CSV_URL="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&gid=0&t="+Date.now();
+const SEED=[["2026-12-15","Martedì 15 dicembre 2026","09:00–09:35","Oncologia","F. Spreafico","Dipartimento di Emato-oncologia"],["2026-12-15","Martedì 15 dicembre 2026","09:35–10:10","Centro Trapianto Midollo Osseo","M. Faraci","Dipartimento di Emato-oncologia"],["2026-12-15","Martedì 15 dicembre 2026","10:10–10:45","Emostasi e Trombosi","L. Banov","Dipartimento di Emato-oncologia"],["2026-12-15","Martedì 15 dicembre 2026","14:00–14:35","Centro di Neuro-oncologia","C. Milanaccio","Dipartimento di Emato-oncologia"],["2026-12-15","Martedì 15 dicembre 2026","14:35–15:10","Ematologia","C. Dufour","Dipartimento di Emato-oncologia"],["2026-12-15","Martedì 15 dicembre 2026","15:10–15:45","Genomica e genetica clinica","F. Faravelli","Dipartimento di Pediatria"],["2026-12-15","Martedì 15 dicembre 2026","15:45–16:20","Riabilitazione","C. Tacchino","Dipartimento di Pediatria"],["2026-12-15","Martedì 15 dicembre 2026","16:20–16:55","Psicologia","C. Venturino","Dipartimento di Pediatria"],["2026-12-16","Mercoledì 16 dicembre 2026","09:00–09:35","Immunoematologia e medicina trasfusionale","G. Tripodi","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","09:35–10:10","Laboratorio genetica umana","M.R. Iascone","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","10:10–10:45","Neuroradiologia","A. Rossi","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","10:45–11:20","Radiologia","B. Damasio","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","11:20–11:55","Centro di radiologia interventistica","F. Requejo","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","11:55–12:30","Genetica Medica","A. Puliti","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","14:00–14:35","Anatomia Patologica","V. Vellone","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","14:35–15:10","Laboratorio di terapie cellulari","R. Gramignoli","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","15:10–15:45","Laboratorio Analisi","R. Bandettini","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","15:45–16:20","Diagnostica di secondo livello","G. Cangemi","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","16:20–16:55","Terapie sperimentali in oncologia","L. Pastorino","Dipartimento dei Servizi"],["2026-12-16","Mercoledì 16 dicembre 2026","16:55–17:30","Immunologia clinica e sperimentale","S. Volpi","Dipartimento dei Servizi"],["2026-12-17","Giovedì 17 dicembre 2026","15:00–15:35","Dermatologia e centro angiomi","GM. Viglizzo","Dipartimento di Chirurgia"],["2026-12-17","Giovedì 17 dicembre 2026","15:35–16:10","Oculistica","M. Serafino","Dipartimento di Chirurgia"],["2026-12-17","Giovedì 17 dicembre 2026","16:10–16:45","Chirurgia Pediatrica","G. Mattioli","Dipartimento di Chirurgia"],["2026-12-17","Giovedì 17 dicembre 2026","16:45–17:20","Otorinolaringoiatria","R. D'Agostino","Dipartimento di Chirurgia"],["2026-12-17","Giovedì 17 dicembre 2026","17:20–17:55","Ortopedia","F. Canavese","Dipartimento di Chirurgia"],["2026-12-21","Lunedì 21 dicembre 2026","09:00–09:35","Gaslini diffuso ASL 1","D. Minghetti","Dipartimento Materno-neonatale"],["2026-12-21","Lunedì 21 dicembre 2026","09:35–10:10","Gaslini diffuso ASL 2","A. Gaiero","Dipartimento Materno-neonatale"],["2026-12-21","Lunedì 21 dicembre 2026","10:10–10:45","Gaslini diffuso ASL 4","A. Gazzolo","Dipartimento Materno-neonatale"],["2026-12-21","Lunedì 21 dicembre 2026","10:45–11:20","Gaslini diffuso ASL 5","S. Mangini","Dipartimento Materno-neonatale"],["2026-12-21","Lunedì 21 dicembre 2026","11:20–11:55","Piattaforma Ostetrica","F. Prefumo","Dipartimento Materno-neonatale"],["2026-12-21","Lunedì 21 dicembre 2026","11:55–12:30","Patologia Neonatale - Nido","L. Ramenghi","Dipartimento Materno-neonatale"],["2026-12-22","Martedì 22 dicembre 2026","09:00–09:35","Pediatria d'Urgenza e Pronto Soccorso","E. Piccotti","Dipartimento di Emergenza ed Accettazione"],["2026-12-22","Martedì 22 dicembre 2026","09:35–10:10","Anestesia","A. Wolfler","Dipartimento di Emergenza ed Accettazione"],["2026-12-22","Martedì 22 dicembre 2026","10:10–10:45","Anestesia ostetrico-ginecologica","G. De Tonetti","Dipartimento di Emergenza ed Accettazione"],["2026-12-22","Martedì 22 dicembre 2026","10:45–11:20","Rianimazione neonatale e pediatrica","A. Moscatelli","Dipartimento di Emergenza ed Accettazione"],["2026-12-22","Martedì 22 dicembre 2026","11:20–11:55","Terapia Semintensiva","D. Pirlo","Dipartimento di Emergenza ed Accettazione"],["2026-12-22","Martedì 22 dicembre 2026","14:00–14:35","Odontoiatria","N. Laffi","Dipartimento di Chirurgia"],["2026-12-22","Martedì 22 dicembre 2026","14:35–15:10","Chirurgia della Mano e Microchirurgia Ricostruttiva","N. Catena","Dipartimento di Chirurgia"],["2026-12-22","Martedì 22 dicembre 2026","15:10–15:45","Neurochirurgia","G. Piatelli","Dipartimento di Chirurgia"],["2026-12-22","Martedì 22 dicembre 2026","15:45–16:20","Cardiochirurgia","G. Michielon","Dipartimento di Chirurgia"],["2026-12-22","Martedì 22 dicembre 2026","16:20–16:55","Cardiologia","R. Formigari","Dipartimento di Chirurgia"],["2026-12-23","Mercoledì 23 dicembre 2026","09:00–09:35","Clinica Pediatrica - Endocrinologia","M. Maghnie","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","09:35–10:10","Nefrologia e trapianto rene","A. Vaglio","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","10:10–10:45","Reumatologia e malattie infiammatorie","M. Gattorno","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","10:45–11:20","Gastroenterologia","P. Gandullia","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","11:20–11:55","Assistenza Domiciliare","S. Dallorso","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","11:55–12:30","Pneumologia e fibrosi cistica","C. Castellani","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","14:00–14:35","Malattie infettive","E. Castagnola","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","14:35–15:10","Hospice","L. Manfredini","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","15:10–15:45","Allergologia","M. Tosca","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","15:45–16:20","Neuropsichiatria – Psichiatria","L. Nobili","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","16:20–16:55","Neurologia","P. Striano","Dipartimento di Pediatria"],["2026-12-23","Mercoledì 23 dicembre 2026","16:55–17:30","Centro di Miologia Traslazionale e sperimentale","C. Bruno","Dipartimento di Pediatria"],["2027-01-07","Giovedì 7 gennaio 2027","14:00–14:35","Direttore Dip. Emato-oncologia","C. Dufour","Direttori di Dipartimento"],["2027-01-07","Giovedì 7 gennaio 2027","14:35–15:10","Direttore Dip. Servizi","F. Zara","Direttori di Dipartimento"],["2027-01-07","Giovedì 7 gennaio 2027","15:10–15:45","Direttore Dip. Pediatria","E. Castagnola","Direttori di Dipartimento"],["2027-01-07","Giovedì 7 gennaio 2027","15:45–16:20","Direttore Dip. Chirurgia","G. Mattioli","Direttori di Dipartimento"],["2027-01-07","Giovedì 7 gennaio 2027","16:20–16:55","Direttore Dip. Materno-neonatale","L. Ramenghi","Direttori di Dipartimento"],["2027-01-07","Giovedì 7 gennaio 2027","16:55–17:30","Direttore Dip. Emergenza e Accettazione","A. Moscatelli","Direttori di Dipartimento"],["2027-01-11","Lunedì 11 gennaio 2027","09:00–09:35","Piattaforma degenza alta, bassa e medica","RAP e Dirigente medico Direzione Sanitaria","Piattaforme Sanitarie"],["2027-01-11","Lunedì 11 gennaio 2027","09:35–10:10","Piattaforma sale operatorie e degenze chirurgiche","RAP e Dirigente medico Direzione Sanitaria","Piattaforme Sanitarie"],["2027-01-11","Lunedì 11 gennaio 2027","10:10–10:45","Piattaforma ospedale di giorno, laboratorio e radiologia","RAP e Dirigente medico Direzione Sanitaria","Piattaforme Sanitarie"],["2027-01-11","Lunedì 11 gennaio 2027","10:45–11:20","Governo Clinico e Programmazione e Controllo / Coordinatore Area","G. Spiga","Coordinamento Area Governance Clinica"],["2027-01-11","Lunedì 11 gennaio 2027","11:20–11:55","Direzione Professioni Sanitarie","S. Scelsi","Coordinamento Area Governance Clinica"],["2027-01-11","Lunedì 11 gennaio 2027","11:55–12:30","Farmacia","P. Barabino","Coordinamento Area Governance Clinica"],["2027-01-11","Lunedì 11 gennaio 2027","12:30–13:05","Servizi Tecnici","E.N. Bruno Urbina","Coordinamento Area Governance Clinica"],["2027-01-12","Martedì 12 gennaio 2027","09:00–09:35","Medicina Legale","A. Bonsignore","Coordinamento Area Governance Clinica"],["2027-01-12","Martedì 12 gennaio 2027","09:35–10:10","RSPP T.","V. Oliva","Coordinamento Area Governance Clinica"],["2027-01-12","Martedì 12 gennaio 2027","10:10–10:45","Centro Formazione","L. Fornoni","Coordinamento Area Governance Clinica"],["2027-01-12","Martedì 12 gennaio 2027","10:45–11:20","Centro Nutrizionale","D. Rebora","Coordinamento Area Governance Clinica"],["2027-01-12","Martedì 12 gennaio 2027","11:20–11:55","Servizi Amministrativi Area Ricerca","I. Crifò","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","11:55–12:30","Servizio di Sperimentazioni cliniche e pediatriche","V. Antenucci","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","14:00–14:35","Area Aggregazione Laboratori della ricerca","I. Ceccherini","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","14:35–15:10","Bioinformatica","P. Uva","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","15:10–15:45","Intelligenza Artificiale","P. Cangelosi","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","15:45–16:20","Core facilities","A. Petretto","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","16:20–16:55","Epidemiologia e Biostatistica","(da nominare)","Coordinamento Area Ricerca"],["2027-01-12","Martedì 12 gennaio 2027","16:55–17:30","Centro Risorse Biologiche","(da nominare)","Coordinamento Area Ricerca"],["2027-01-13","Mercoledì 13 gennaio 2027","09:00–09:35","Coordinatore Area Ricerca","G. Licalzi","Coordinamento Area Ricerca"],["2027-01-13","Mercoledì 13 gennaio 2027","09:35–10:10","Affari generali e legali e relazioni esterne / Coordinatore Area","C. Berri","Coordinamento Area Tecnico-Amministrativa"],["2027-01-13","Mercoledì 13 gennaio 2027","10:10–10:45","Sistemi Informativi Aziendali","S. Lightwood","Coordinamento Area Tecnico-Amministrativa"],["2027-01-13","Mercoledì 13 gennaio 2027","10:45–11:20","Gestione Risorse Umane","D. Cademartori","Coordinamento Area Tecnico-Amministrativa"],["2027-01-13","Mercoledì 13 gennaio 2027","11:20–11:55","Bilancio contabilità e finanza","P. Burlando","Coordinamento Area Tecnico-Amministrativa"],["2027-01-13","Mercoledì 13 gennaio 2027","11:55–12:30","Acquisizione beni e servizi","E. Bruno","Coordinamento Area Tecnico-Amministrativa"],["2027-01-13","Mercoledì 13 gennaio 2027","14:00–14:35","Servizi Amministrativi Sanitari","L. Bertulla","Coordinamento Area Tecnico-Amministrativa"]];
+let DATA=null;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function parseCSV(text){
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+    else{if(c==='"')q=true;
+      else if(c===";"||c===","){row.push(cur);cur="";}
+      else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur="";}
+      else if(c!=="\r")cur+=c;}}
+  if(cur!==""||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(r=>r.length>=6&&r[0]&&r[0]!=="Data");
+}
+const faseEl=document.getElementById("fase"),deptEl=document.getElementById("dept"),qEl=document.getElementById("q"),listEl=document.getElementById("list"),statsEl=document.getElementById("stats"),dot=document.getElementById("dot"),statusText=document.getElementById("statusText");
+function refreshDepts(){
+  const cur=deptEl.value;
+  deptEl.innerHTML='<option value="">Tutti i dipartimenti / aree</option>';
+  [...new Set(DATA.map(r=>r[5]))].sort().forEach(d=>{const o=document.createElement("option");o.value=d;o.textContent=d;deptEl.appendChild(o);});
+  deptEl.value=cur;
+}
+function render(){
+  const fase=faseEl.value,dept=deptEl.value,q=qEl.value.trim().toLowerCase();
+  const vis=DATA.filter(r=>(!fase||r[0].startsWith(fase))&&(!dept||r[5]===dept)&&(!q||(r[3]+" "+r[4]).toLowerCase().includes(q)));
+  const days={};vis.forEach(r=>{(days[r[1]]=days[r[1]]||[]).push(r);});
+  let html="";
+  const keys=Object.keys(days);
+  if(!keys.length)html='<div class="empty">Nessun incontro corrisponde ai filtri.</div>';
+  keys.forEach(day=>{
+    html+='<section class="daycard"><div class="dayhead"><span>'+esc(day)+'</span><small>'+days[day].length+' incontri</small></div><table>';
+    days[day].forEach(r=>{
+      html+='<tr><td class="time">'+esc(r[2])+'</td><td><strong>'+esc(r[3])+'</strong><div class="who">'+esc(r[4])+'</div></td><td style="text-align:right"><span class="tag '+(r[0].startsWith("2027")?"j":"")+'">'+esc(r[5])+'</span></td></tr>';
+    });
+    html+='</table></section>';
+  });
+  listEl.innerHTML=html;
+  statsEl.innerHTML="<span><strong>"+vis.length+"</strong> incontri</span><span>Dicembre: "+vis.filter(r=>r[0].startsWith("2026")).length+"</span><span>Gennaio: "+vis.filter(r=>r[0].startsWith("2027")).length+"</span>";
+}
+async function load(){
+  dot.className="dot";statusText.textContent="Caricamento dati dal foglio Google…";
+  try{
+    const res=await fetch(CSV_URL,{cache:"no-store"});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const rows=parseCSV(await res.text());
+    if(!rows.length)throw new Error("foglio vuoto");
+    DATA=rows;
+    dot.className="dot ok";
+    statusText.textContent="Dati aggiornati dal foglio Google · ultimo aggiornamento: "+new Date().toLocaleString("it-IT");
+  }catch(e){
+    if(!DATA){DATA=SEED;
+      statusText.textContent="Connessione al foglio non disponibile: mostrata la copia incorporata. Pubblicando la pagina online (o impostando la condivisione del foglio) i dati verranno letti in tempo reale.";
+    }else{statusText.textContent="Impossibile contattare il foglio: mostrati gli ultimi dati caricati.";}
+  }
+  DATA.sort((a,b)=>a[0].localeCompare(b[0])||a[2].localeCompare(b[2]));
+  refreshDepts();render();
+}
+document.getElementById("btnReload").addEventListener("click",load);
+document.getElementById("btnDoc").addEventListener("click",()=>{
+  const days={};DATA.forEach(r=>{(days[r[1]]=days[r[1]]||[]).push(r);});
+  let body='<h1 style="font-family:Arial">Agenda incontri di negoziazione</h1><p style="font-family:Arial">Istituto Giannina Gaslini</p>';
+  Object.keys(days).forEach(day=>{
+    body+='<h2 style="font-family:Arial">'+esc(day)+'</h2><table border="1" cellspacing="0" cellpadding="6" style="font-family:Arial;border-collapse:collapse;width:100%"><tr style="background:#dce8f4"><th>Ora</th><th>Struttura</th><th>Referente</th><th>Area</th></tr>';
+    days[day].forEach(r=>{body+='<tr><td style="width:100px">'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td></tr>';});
+    body+='</table>';
+  });
+  const blob=new Blob(["\ufeff",'<!doctype html><html><head><meta charset="utf-8"></head><body>'+body+'</body></html>'],{type:"application/msword"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Agenda-negoziazione.doc";a.click();URL.revokeObjectURL(a.href);
+});
+[faseEl,deptEl].forEach(e=>e.addEventListener("change",render));
+qEl.addEventListener("input",render);
+load();
+</script>
+</body>
+</html>
